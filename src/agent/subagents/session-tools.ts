@@ -1,30 +1,40 @@
 import { createSessionPolicy, type SessionPolicy } from "../session-policy.js";
 import { LoopGuard } from "../loop-guard.js";
 import { handlePlanTool } from "../plan/handle-plan-tool.js";
-import { TOOL_DEFINITIONS } from "../../tools/definitions.js";
 import { def } from "../../tools/definitions/define.js";
 import type { SessionPlan } from "../../store/plan.js";
 import type { Identity } from "../../identity.js";
 import type { ToolCall, ToolDefinition, ToolResult } from "../../types.js";
 import { MAILBOX_LIMITS } from "./mailbox.js";
 
-const PLAN_TOOL_NAMES = ["plan.create", "task.add", "task.update"] as const;
-const PLAN_TOOLS: ReadonlySet<string> = new Set(PLAN_TOOL_NAMES);
+const titles = { type: "array", minItems: 1, items: { type: "string" } };
+
+const PLAN_TOOLS: readonly ToolDefinition[] = [
+  def("plan.create", "List the steps of multi-step work. Skip it for simple assignments.", {
+    type: "object", properties: { goal: { type: "string", maxLength: 100 }, tasks: titles }, required: ["goal", "tasks"], additionalProperties: false,
+  }, { mutates: true }),
+  def("task.add", "Append steps found along the way.", {
+    type: "object", properties: { tasks: titles }, required: ["tasks"], additionalProperties: false,
+  }, { mutates: true }),
+  def("task.update", "Set a task's state as you work.", {
+    type: "object",
+    properties: { taskId: { type: "string" }, state: { type: "string", enum: ["in_progress", "done", "failed", "skipped"] } },
+    required: ["taskId", "state"], additionalProperties: false,
+  }, { mutates: true }),
+];
+const PLAN_TOOL_NAMES: ReadonlySet<string> = new Set(PLAN_TOOLS.map((tool) => tool.name));
 export const MAIN_SEND_TOOL = "main.send";
 
-const sendTool = def(MAIN_SEND_TOOL, "Send the main agent a short finding, blocker or question while you keep working. Replies arrive as new messages. Your final report is delivered automatically; never repeat it here.", {
+const sendTool = def(MAIN_SEND_TOOL, "Send the main agent a short finding or question and keep working. Your report is delivered automatically.", {
   type: "object",
-  properties: { message: { type: "string", minLength: 1, maxLength: MAILBOX_LIMITS.toMain } },
+  properties: { message: { type: "string", maxLength: MAILBOX_LIMITS.toMain } },
   required: ["message"],
   additionalProperties: false,
 }, { readOnly: true });
 
-export const SESSION_TOOLS: readonly ToolDefinition[] = [
-  ...PLAN_TOOL_NAMES.map((name) => TOOL_DEFINITIONS.find((tool) => tool.name === name)!),
-  sendTool,
-];
+export const SESSION_TOOLS: readonly ToolDefinition[] = [...PLAN_TOOLS, sendTool];
 
-export const SESSION_RULES = `Your assignment comes from the main agent. Later messages name their sender: the main agent, or the user writing to you directly, whose instructions take precedence if they conflict. They continue this conversation: handle the newest one next, reusing what you already know. For multi-step work, track progress with plan.create, task.add and task.update; skip them for simple assignments. Use ${MAIN_SEND_TOOL} when the main agent needs a finding or answer before your report. If you cannot proceed without a reply, finish with Status: partial and name what you need.`;
+export const SESSION_RULES = "The main agent assigned this. Later messages name their sender; the user outranks the main agent. If blocked on a reply, report Status: partial and name it.";
 
 const SESSION_TOOL_NAMES: ReadonlySet<string> = new Set(SESSION_TOOLS.map((tool) => tool.name));
 
@@ -52,7 +62,7 @@ export class SessionTools {
 
   async run(call: ToolCall): Promise<ToolResult> {
     if (call.name === MAIN_SEND_TOOL) return this.send(call);
-    if (!PLAN_TOOLS.has(call.name)) throw new Error(`Tool denied: ${call.name}`);
+    if (!PLAN_TOOL_NAMES.has(call.name)) throw new Error(`Tool denied: ${call.name}`);
     const result = await handlePlanTool(call, this.policy, { loopGuard: this.guard, step: 0, autoApprove: true });
     if (!result.plan) return { ok: result.ok, output: result.modelNote };
     this.ports.onPlan(result.plan);

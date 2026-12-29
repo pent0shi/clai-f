@@ -7,7 +7,10 @@ export function useAgentViews(agents: AgentViews): AgentViewSnapshot {
 }
 
 export function useActiveAgentRun(agents: AgentViews): SubagentRun | undefined {
-  const subscribe = useCallback((listener: () => void) => agents.main.session.subscribe(listener), [agents]);
+  const subscribe = useCallback((listener: () => void) => {
+    const disposers = [agents.subscribe(listener), agents.main.session.subscribe(listener)];
+    return () => { for (const dispose of disposers) dispose(); };
+  }, [agents]);
   const getSnapshot = useCallback(() => agents.activeRun(), [agents]);
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

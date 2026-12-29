@@ -181,11 +181,7 @@ export class ClassicAppWiring implements WiringHost {
       get coordinator() { return wiring.services.cancel; },
       overlay: this.services.overlay,
       notify: (notice) => {
-        this.services.toast.show(notice.text, {
-          level: notice.level,
-          key: notice.key,
-          durationMs: notice.durationMs,
-        });
+        this.services.toast.show(notice.text, { level: notice.level, key: notice.key, durationMs: notice.durationMs });
         if (notice.key === "escape-arm") this.scheduleEscapeExpiry();
         this.schedulePaint();
       },
@@ -252,9 +248,7 @@ export class ClassicAppWiring implements WiringHost {
       onMouse: (event) => this.handleMouse(event),
       onKeyboardInput: () => interactions.cancelPointerGestures(this),
       onToast: (text) => notify(this.services, text),
-      closeOverlay: () => {
-        this.closePanel();
-      },
+      closeOverlay: () => void this.closePanel(),
       dismissBlockingPrompt: () => this.services.overlay.cancelBlockingPrompt(),
       dismissCompletion: () => this.composer.menuOpen() && this.composer.handleChord("escape"),
       acceptsPaste: () =>
@@ -308,19 +302,13 @@ export class ClassicAppWiring implements WiringHost {
     interactions.observeFeed(this, feed);
     this.selectionWindow = feed.window;
     const document = selectionDocument ?? classicTranscriptDocument(feed.blocks);
-    if (this.selectionDocumentValue === document) {
-      if (!this.services.selection.getState().dragging && this.selectionControllerDocumentValue !== document) {
-        this.selectionControllerDocumentValue = document;
-        this.services.selection.setDocument("transcript", document);
-      }
-      return;
+    if (this.selectionDocumentValue !== document) {
+      this.selectionDocumentValue = document;
+      this.selectionDocumentBlocks = feed.blocks;
     }
-    this.selectionDocumentValue = document;
-    this.selectionDocumentBlocks = feed.blocks;
-    if (!this.services.selection.getState().dragging && this.selectionControllerDocumentValue !== document) {
-      this.selectionControllerDocumentValue = document;
-      this.services.selection.setDocument("transcript", document);
-    }
+    if (this.selectionControllerDocumentValue === document || this.services.selection.getState().dragging) return;
+    this.selectionControllerDocumentValue = document;
+    this.services.selection.setDocument("transcript", document);
   }
 
   transcriptSelectionDocument(blocks: readonly FeedBlock[]): SemanticDocument {

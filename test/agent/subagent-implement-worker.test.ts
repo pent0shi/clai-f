@@ -77,7 +77,8 @@ describe("implementation subagent worker", () => {
     await expect(runSubagent(input)).resolves.toBe(REPORT);
     const names = requests[0]!.tools!.map((tool) => tool.name);
     expect(names).toEqual(expect.arrayContaining(["fs.read", "fs.edit", "fs.write", "fs.delete", "shell.exec", "web.search"]));
-    expect(names.some((name) => /^(?:plan|task|subagent|mcp|terminal|job|turn|user|agent|creds|rea)\./.test(name))).toBe(false);
+    expect(names.filter((name) => /^(?:plan|task|main)\./.test(name))).toEqual(["plan.create", "task.add", "task.update", "main.send"]);
+    expect(names.some((name) => /^(?:subagent|mcp|terminal|job|turn|user|agent|creds|rea)\./.test(name))).toBe(false);
     const system = requests[0]!.messages[0]!.content;
     expect(system).toMatch(/^You are an isolated implementation subagent/);
     expect(system).toContain("without compromising correctness, performance, or verification");
