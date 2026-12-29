@@ -1,4 +1,4 @@
-import { agentRailAction } from "../../ui-core/agents/agent-rail.js";
+import { agentRailAction, agentRailWheel, type AgentRailAction } from "../../ui-core/agents/agent-rail.js";
 import type { MouseEvent } from "../input/key-event.js";
 import { cancelTranscriptPointer } from "./wiring-selection.js";
 import type { WiringHost } from "./wiring-types.js";
@@ -70,15 +70,21 @@ export function attachAgentViews(host: WiringHost): () => void {
 
 const isPress = (event: MouseEvent): boolean => event.button === "left" && !event.release && !event.drag && event.scroll === undefined;
 
+function railAction({ agentRailHitRegion: region }: WiringHost, event: MouseEvent): AgentRailAction | undefined {
+  if (!region) return undefined;
+  const [row, column] = [event.y - region.top, event.x - region.left];
+  if (event.scroll === undefined) return isPress(event) ? agentRailAction(region.rail, row, column) : undefined;
+  return column >= 0 && region.rail.rows[row] ? agentRailWheel(region.rail, event.scroll) : undefined;
+}
+
 export function handleAgentMouse(host: WiringHost, event: MouseEvent): boolean {
-  if (!isPress(event) || host.panels.isOpen()) return false;
-  const rail = host.agentRailHitRegion;
-  const action = rail && agentRailAction(rail.rows, event.y - rail.top, event.x - rail.left);
+  if (host.panels.isOpen()) return false;
+  const action = railAction(host, event);
   if (action) {
-    if (action.kind === "close") host.agents.close(action.id);
-    else host.agents.activate(action.id);
+    host.agents.perform(action);
     return true;
   }
+  if (!isPress(event)) return false;
   const info = host.agentInfoHitRegion;
   if (!info || event.y < info.top || event.y >= info.top + info.height || event.x < info.left || event.x >= info.left + info.width) return false;
   host.agents.toggleInfo();

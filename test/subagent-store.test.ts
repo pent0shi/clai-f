@@ -78,6 +78,17 @@ Ordinary \path`;
     expect(restoreSubagentRun({ ...paused, status: "running" }, "parent")).toBeUndefined();
   });
 
+  it("round-trips a chosen model and effort and drops malformed ones", () => {
+    const { store } = fixture();
+    const choices = { chosenRoute: { provider: "openai" as const, model: "chosen" }, chosenThinking: { enabled: true, effort: "high" as const } };
+    store.save(run(choices));
+    expect(store.load("parent")[0]).toMatchObject(choices);
+    const malformed = restoreSubagentRun({ ...run(), chosenRoute: { provider: "openai", model: "" }, chosenThinking: { enabled: true, effort: "unknown" } }, "parent");
+    expect(malformed).toMatchObject({ id: "child" });
+    expect(malformed).not.toHaveProperty("chosenRoute");
+    expect(malformed).not.toHaveProperty("chosenThinking");
+  });
+
   it("round-trips the active model route and bounds malformed route fields", () => {
     const { store } = fixture();
     store.save(run({ activeProvider: "bynara", activeModel: "active-model" }));

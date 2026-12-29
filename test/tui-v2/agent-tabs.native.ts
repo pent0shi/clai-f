@@ -13,7 +13,7 @@ import { ServicesProvider } from "../../src/ui-core/react/providers.js";
 import { App } from "../../src/tui-v2/app/App.js";
 import { AGENT_RAIL_WIDTH } from "../../src/ui-core/agents/agent-rail.js";
 import { colorHex, themeFor, type Theme } from "../../src/ui-core/rendering/theme.js";
-import { closeRow, labelRow, rotatedLabel } from "../ui-core/agents/rail-rows.js";
+import { closeRow, labelRow } from "../ui-core/agents/rail-rows.js";
 
 const WIDTH = 120;
 const HEIGHT = 40;
@@ -79,7 +79,7 @@ const waitForFrame = async (pattern: RegExp, action: () => unknown = () => undef
   return frame;
 };
 const rail = (frame: string): readonly string[] => frame.split("\n").map((line) => line.slice(WIDTH - AGENT_RAIL_WIDTH));
-const closeControls = (frame: string): number => rail(frame).filter((line) => line.includes("✕")).length;
+const closeControls = (frame: string): number => rail(frame).filter((line) => line.includes("╳")).length;
 const tabRow = (frame: string, label: string): number => {
   const row = labelRow(rail(frame), label);
   assert.ok(row >= 0, `${label} is missing from the rail\n${rail(frame).join("\n")}`);
@@ -89,7 +89,7 @@ const pressTab = (frame: string, label: string) => setup.mockMouse.click(RAIL_CO
 const assertTabTone = (frame: string, label: string, token: keyof Theme): void => {
   const expected = RGBA.fromHex(colorHex(themeFor(services.capabilities.themeHint)[token]));
   const { spans } = setup.captureSpans().lines[tabRow(frame, label)]!;
-  assert.ok(spans.some((span) => span.text.includes(rotatedLabel(label)[0]!) && span.fg.equals(expected)), `${label} should use ${token}`);
+  assert.ok(spans.some((span) => span.text.trim() === label[0] && span.fg.equals(expected)), `${label} should use ${token}`);
 };
 const start = (title: string, prompt: string) =>
   manager.start({ title, prompt, cwd: process.cwd(), provider: "openai", model: "test" });
@@ -101,7 +101,7 @@ try {
   await settle(() => { main = services.session.submit("Keep the main turn running"); });
   let first!: ReturnType<typeof start>;
   let second!: ReturnType<typeof start>;
-  const tabs = await waitForFrame(/✕[\s\S]*✕/, () => {
+  const tabs = await waitForFrame(/╳[\s\S]*╳/, () => {
     first = start("First inspector", "inspect the first surface");
     second = start("Second inspector", "inspect the second surface");
   });

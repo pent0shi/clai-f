@@ -1246,4 +1246,46 @@ describe("isolated read-only subagent worker", () => {
     expect(modelMaxOutputTokens).toHaveBeenCalledWith("anthropic", "claude");
   });
 
+  it("moves to a model chosen mid-run with its history, keeping the configured chain as fallback", async () => {
+    const modelChain = [{ provider: "openai" as const, model: "gpt-4.1" }];
+    const chosen = { provider: "anthropic" as const, model: "claude" };
+    const chosenThinking = { enabled: true, effort: "high" as const };
+    const takeRoute = vi.fn<NonNullable<SubagentWorkerInput["takeRoute"]>>().mockReturnValueOnce(undefined).mockReturnValueOnce(chosen);
+    const requests: CompletionRequest[] = [];
+    vi.mocked(streamWithProvider).mockImplementation(async (request) => {
+      requests.push(request);
+      if (requests.length === 1) return completion("", [call("fs.read", { path: "src/example.ts" })]);
+      if (request.provider === "anthropic") throw new Error("provider timeout");
+      return completion();
+    });
+    await expect(runSubagent({ ...input, modelChain, takeRoute, chosenThinking: () => chosenThinking })).resolves.toBe(REPORT);
+    expect(requests.map(({ model }) => model)).toEqual(["gpt-4.1", "claude", "claude", "gpt-4.1"]);
+    expect(requests[1]!.messages.slice(0, 2)).toEqual(requests[0]!.messages);
+    expect(requests.map(({ thinking }) => thinking)).toEqual(requests.map(() => chosenThinking));
+  });
+
+  it("starts an attempt on the chosen model even when a fallback answered last", async () => {
+    const fallback = { provider: "openai" as const, model: "gpt-4.1" };
+    const chosenRoute = { provider: "openai" as const, model: "chosen" };
+    vi.mocked(streamWithProvider).mockResolvedValue(completion());
+    await expect(runSubagent({ ...input, modelChain: [fallback] })).resolves.toBe(REPORT);
+    expect(checkpoint?.route).toEqual(fallback);
+    await expect(runSubagent({ ...input, modelChain: [fallback], checkpoint, followup: { prompt: "Check the caller." }, run: { ...input.run, attempt: 2, chosenRoute } })).resolves.toBe(REPORT);
+    expect(vi.mocked(streamWithProvider).mock.calls.map(([request]) => request.model)).toEqual(["gpt-4.1", "chosen"]);
+  });
+
+  it("compacts at the next step when asked and carries on with the assignment", async () => {
+    const takeCompaction = vi.fn(() => false).mockReturnValueOnce(true);
+    const requests: CompletionRequest[] = [];
+    const replies = [completion("", [call("fs.read", { path: "src/example.ts" })]), completion(REPORT.replace("Status: complete", "Status: partial")), completion()];
+    vi.mocked(streamWithProvider).mockImplementation(async (request) => {
+      requests.push(request);
+      return replies[requests.length - 1]!;
+    });
+    await expect(runSubagent({ ...input, takeCompaction })).resolves.toBe(REPORT);
+    expect(requests.map(isCompacting)).toEqual([false, true, false]);
+    expect(requests[1]!.messages.at(-1)!.content).toContain("requested by the user");
+    expect(requests[2]!.messages.some(({ role }) => role === "tool")).toBe(false);
+  });
+
 });

@@ -2,7 +2,7 @@ import type { BackgroundJob } from "../../app/ports/jobs-port.js";
 import type { SessionState } from "../../app/controllers/session-controller.js";
 import type { SessionPlan } from "../../store/plan.js";
 import type { AppServices } from "../../ui-core/bootstrap/composition-root.js";
-import type { AgentRailRow } from "../../ui-core/agents/agent-rail.js";
+import type { AgentRail } from "../../ui-core/agents/agent-rail.js";
 import type { AgentViews, AgentViewSnapshot } from "../../ui-core/agents/agent-views.js";
 import type { SubagentRun } from "../../agent/subagents/types.js";
 import type { ToastItem } from "../../ui-core/controllers/toast-controller.js";
@@ -77,7 +77,7 @@ export type AnimationDemand = "frames" | "caret" | "none";
 export interface AgentRailHitRegion {
   readonly left: number;
   readonly top: number;
-  readonly rows: readonly AgentRailRow[];
+  readonly rail: AgentRail;
 }
 
 export interface WiringHost {

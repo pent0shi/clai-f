@@ -2,6 +2,7 @@ import { CancelCoordinator } from "../../app/controllers/cancel-coordinator.js";
 import { isLiveSubagentRun } from "../../agent/subagents/attention.js";
 import type { SubagentRun } from "../../agent/subagents/types.js";
 import type { AppServices } from "../bootstrap/composition-root.js";
+import type { AgentRailAction } from "./agent-rail.js";
 import { subagentTone, type AgentTone } from "./agent-tone.js";
 import type { SubagentFeeds } from "./subagent-feeds.js";
 import { MAIN_AGENT_ID } from "./agent-id.js";
@@ -21,6 +22,7 @@ export interface AgentViewSnapshot {
   readonly services: AppServices;
   readonly tabs: readonly AgentTab[];
   readonly infoExpanded: boolean;
+  readonly railStart: number | undefined;
 }
 
 interface SubagentView {
@@ -42,6 +44,7 @@ export class AgentViews {
   private manager: AppServices["session"]["subagents"];
   private activeId = MAIN_AGENT_ID;
   private infoExpanded = false;
+  private railStart: number | undefined;
   private snapshot: AgentViewSnapshot | undefined;
 
   constructor(private root: AppServices, readonly feeds: SubagentFeeds) {
@@ -86,21 +89,23 @@ export class AgentViews {
     return `sub-${this.ordinal(id)}`;
   }
 
-  activate(id: string): boolean {
+  activate(id: string, railStart = id === this.activeId ? this.railStart : undefined): boolean {
     if (id !== MAIN_AGENT_ID) {
       if (!this.manager.has(id)) return false;
       this.add(id);
     }
     this.activeId = id;
+    this.railStart = railStart;
     this.refresh();
     return true;
   }
 
-  close(id: string): void {
+  close(id: string, railStart = id === this.activeId ? undefined : this.railStart): void {
     const index = this.open.indexOf(id);
     if (index < 0) return;
     this.open = this.open.filter((candidate) => candidate !== id);
     if (this.activeId === id) this.activeId = this.open[index] ?? this.open[index - 1] ?? MAIN_AGENT_ID;
+    this.railStart = railStart;
     this.release(id);
     this.refresh();
   }
@@ -114,6 +119,14 @@ export class AgentViews {
   toggleInfo(): void {
     this.infoExpanded = !this.infoExpanded;
     this.refresh();
+  }
+
+  perform(action: AgentRailAction): void {
+    if (action.kind === "scroll") {
+      this.railStart = action.start;
+      this.refresh();
+    } else if (action.kind === "close") this.close(action.id, action.start);
+    else this.activate(action.id, action.start);
   }
 
   swapDraft(from: string, to: string, text: string): string {
@@ -159,7 +172,7 @@ export class AgentViews {
 
   private tabs(): readonly AgentTab[] {
     const main: AgentTab = {
-      id: MAIN_AGENT_ID, label: "main", shortLabel: "main", closable: false,
+      id: MAIN_AGENT_ID, label: "main", shortLabel: "m", closable: false,
       tone: this.main.session.getState().running ? "active" : "idle", active: !this.viewingSubagent,
     };
     const next = [main, ...this.open.map((id): AgentTab => ({
@@ -173,7 +186,7 @@ export class AgentViews {
   private build(): AgentViewSnapshot {
     const viewed = this.viewingSubagent ? this.view(this.activeId) : undefined;
     if (!viewed) this.activeId = MAIN_AGENT_ID;
-    return { id: this.activeId, services: viewed ?? this.main, tabs: this.tabs(), infoExpanded: this.infoExpanded };
+    return { id: this.activeId, services: viewed ?? this.main, tabs: this.tabs(), infoExpanded: this.infoExpanded, railStart: this.railStart };
   }
 
   private sync(): void {
@@ -192,7 +205,8 @@ export class AgentViews {
     this.sync();
     const previous = this.snapshot;
     const next = this.build();
-    if (previous && next.id === previous.id && next.services === previous.services && next.tabs === previous.tabs && next.infoExpanded === previous.infoExpanded) return;
+    if (previous && next.id === previous.id && next.services === previous.services && next.tabs === previous.tabs
+      && next.infoExpanded === previous.infoExpanded && next.railStart === previous.railStart) return;
     this.snapshot = next;
     for (const listener of this.listeners) listener();
   }

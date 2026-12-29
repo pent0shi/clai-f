@@ -44,6 +44,8 @@ async function start(title: string): Promise<{ id: string; work: Work }> {
   return { id, work: work.find(({ input }) => input.run.id === id)! };
 }
 
+const dispatch = (name: string, args = "") => services.commands.dispatch({ name, args, context: "composer" });
+
 const tabs = () => services.agents.getSnapshot().tabs.map(({ label, tone, active }) => `${label}:${tone}${active ? ":active" : ""}`);
 
 const texts = (state: TranscriptState): readonly string[] =>
@@ -146,6 +148,62 @@ describe("agent views", () => {
     expect(services.agents.swapDraft(MAIN_AGENT_ID, first.id, "for main")).toBe("");
     expect(services.agents.swapDraft(first.id, MAIN_AGENT_ID, "for the agent")).toBe("for main");
     expect(services.agents.swapDraft(MAIN_AGENT_ID, first.id, "")).toBe("for the agent");
+  });
+
+  it("applies model, effort and compaction commands to the viewed agent only", async () => {
+    const { id, work: active } = await start("routes");
+    const { provider, model, thinking } = services.session.getState();
+    services.agents.activate(id);
+    const view = services.agents.active;
+
+    await dispatch("model", "gpt-4.1");
+    await dispatch("effort", "low");
+    expect(view.session.getState()).toMatchObject({ provider: "openai", model: "gpt-4.1", thinking: { enabled: true, effort: "low" } });
+    expect(services.session.getState()).toMatchObject({ provider, model, thinking });
+    expect(active.input.takeRoute?.()).toEqual({ provider: "openai", model: "gpt-4.1" });
+    expect(active.input.takeRoute?.()).toBeUndefined();
+    expect(active.input.chosenThinking?.()).toEqual({ enabled: true, effort: "low" });
+
+    await dispatch("effort", "ultra");
+    expect(view.session.getState().thinking).toEqual({ enabled: true, effort: "low" });
+
+    expect(active.input.takeCompaction?.()).toBe(false);
+    await dispatch("compact");
+    expect(active.input.takeCompaction?.()).toBe(true);
+    expect(active.input.takeCompaction?.()).toBe(false);
+
+    active.finish(REPORT);
+    await vi.waitFor(() => expect(view.session.getState().running).toBe(false));
+    view.session.setModel("gpt-4.1-mini");
+    await submitComposerPrompt(view, "Check the callers");
+    await vi.waitFor(() => expect(work).toHaveLength(2));
+    expect(work[1]!.input.run).toMatchObject({ chosenRoute: { provider: "openai", model: "gpt-4.1-mini" }, chosenThinking: { effort: "low" } });
+  });
+
+  it("leaves main-agent commands to the main agent's tab", async () => {
+    const { id } = await start("routes");
+    const { mode, sessionId } = services.session.getState();
+    services.agents.activate(id);
+    for (const name of ["ask", "plan", "clear"]) await dispatch(name);
+    await dispatch("goal", "ship it");
+    expect(services.session.getState()).toMatchObject({ mode, sessionId });
+    expect(services.session.getState().goal).toBeUndefined();
+    expect(services.session.subagents.get(id)?.status).toBe("running");
+    services.agents.activate(MAIN_AGENT_ID);
+    await dispatch("ask");
+    expect(services.session.getState().mode).toBe("ask");
+  });
+
+  it("holds the rail still while tabs are clicked and recentres it when they are cycled", async () => {
+    const first = await start("routes");
+    const second = await start("styles");
+    services.agents.perform({ kind: "scroll", start: 4 });
+    expect(services.agents.getSnapshot()).toMatchObject({ id: MAIN_AGENT_ID, railStart: 4 });
+    services.agents.perform({ kind: "activate", id: second.id, start: 4 });
+    services.agents.perform({ kind: "close", id: second.id, start: 4 });
+    expect(services.agents.getSnapshot()).toMatchObject({ id: first.id, railStart: 4 });
+    services.agents.cycle(1);
+    expect(services.agents.getSnapshot()).toMatchObject({ id: MAIN_AGENT_ID, railStart: undefined });
   });
 
   it("returns to the main agent when the session is replaced", async () => {

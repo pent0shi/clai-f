@@ -218,6 +218,8 @@ Delegation is **off** by default. Turn it on with `/orchestrator on` (or `/effor
 
 - Each worker opens in its own tab on the right edge with the same transcript, tool cards, plan pane and composer as the main agent. Tabs are yellow while a worker runs or is paused, green once it completes or stops, and red if it fails. Click a tab or press `Ctrl+PageUp`/`Ctrl+PageDown` to switch; `✕` closes the tab without stopping the worker, and `/subagents` reopens it.
 - Type in a worker's tab to message it directly. The worker is told whether a message came from you or from the main agent, and its report always goes back to the main agent. Click the title block above the composer for its ID, model, workspace, limits and status.
+- `/model`, `/models`, `/provider`, `/effort`, `/context` and `/compact` act on the worker whose tab is open. A model chosen there applies from the next step and takes priority over `/orchestrator models`, which stays as the fallback. Mode, identity, goal, plan approval and `/clear` belong to the main agent.
+- With many workers the tabs shrink to numbers, then to one row each. Scroll the list with the wheel or its `▲`/`▼` rows.
 - **Research** workers are read-only (paused at 150 tool calls if unfinished).
 - **Implement** workers own disjoint files/folders (paused at 300 tool calls if unfinished) and use Git worktrees when in a Git repo. Complete in-scope changes auto-merge; held/conflicting changes stay available for `/subagents apply` or `discard`.
 - Any worker idle for 30 minutes without output pauses automatically and releases its slot.

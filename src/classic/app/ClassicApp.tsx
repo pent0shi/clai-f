@@ -11,7 +11,7 @@ import { Chrome, chromeBodyRows } from "../chrome/Chrome.js";
 import { agentInfoLines, agentRailLines } from "../chrome/agent-rows.js";
 import { BlockRows } from "../feed/Feed.js";
 import { agentInfoHeight } from "../../ui-core/agents/agent-info.js";
-import { AGENT_RAIL_WIDTH, agentRailRows, agentRailWidth } from "../../ui-core/agents/agent-rail.js";
+import { AGENT_RAIL_WIDTH, agentRailWidth, layoutAgentRail } from "../../ui-core/agents/agent-rail.js";
 import { MAIN_AGENT_ID } from "../../ui-core/agents/agent-id.js";
 import { Composer } from "../chrome/Composer.js";
 import { jumpToLatestOverlay } from "../chrome/jump-to-latest-row.js";
@@ -284,19 +284,19 @@ export function ClassicApp(
   }, [wiring, expanded, composerTop]);
   const bodyTop = standaloneLabel === undefined ? 0 : 1;
   const bodyRows = chromeBodyRows(layout);
-  const railRows = useMemo(
-    () => (contentColumns < columns ? agentRailRows(agents.tabs, bodyRows, feed.ink.unicode) : undefined),
-    [agents.tabs, bodyRows, contentColumns, columns, feed.ink.unicode],
+  const rail = useMemo(
+    () => (contentColumns < columns ? layoutAgentRail({ tabs: agents.tabs, height: bodyRows, unicode: feed.ink.unicode, start: agents.railStart }) : undefined),
+    [agents.tabs, agents.railStart, bodyRows, contentColumns, columns, feed.ink.unicode],
   );
-  const railLines = useMemo(() => railRows && agentRailLines(feed.ink, railRows), [feed.ink, railRows]);
+  const railLines = useMemo(() => rail && agentRailLines(feed.ink, rail.rows), [feed.ink, rail]);
   const agentLines = agentRun
     ? agentInfoLines({ ink: feed.ink, run: agentRun, expanded: agents.infoExpanded, columns: shellWidth, now: snapshot.now }).slice(0, layout.agentInfo)
     : [];
   const agentInfoTop = bodyTop + bodyRows - layout.goal - layout.agentInfo;
   useEffect(() => {
-    wiring.agentRailHitRegion = expanded || !railRows ? undefined : { left: contentColumns, top: bodyTop, rows: railRows };
+    wiring.agentRailHitRegion = expanded || !rail ? undefined : { left: contentColumns, top: bodyTop, rail };
     return () => { wiring.agentRailHitRegion = undefined; };
-  }, [wiring, expanded, railRows, contentColumns, bodyTop]);
+  }, [wiring, expanded, rail, contentColumns, bodyTop]);
   useEffect(() => {
     wiring.agentInfoHitRegion = expanded || layout.agentInfo === 0
       ? undefined

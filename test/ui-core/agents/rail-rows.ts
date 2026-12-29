@@ -1,17 +1,13 @@
-import { rotateText } from "../../../src/ui-core/rendering/rotated-text.js";
+export const labelLetters = (label: string): readonly string[] => label.match(/\d+|[a-z]/g) ?? [];
 
-export const rotatedLabel = (label: string): readonly string[] => {
-  const rows = rotateText(label);
-  if (!rows) throw new Error(`no rotated form for ${label}`);
-  return rows;
-};
+const inner = (row: string | undefined): string => (row ?? "").replaceAll("│", "").trim();
 
 export function labelRow(rail: readonly string[], label: string): number {
-  const glyphs = rotatedLabel(label);
-  return rail.findIndex((_, row) => glyphs.every((glyph, offset) => rail[row + offset]?.includes(glyph)));
+  const letters = labelLetters(label);
+  return rail.findIndex((_, row) => letters.every((letter, offset) => inner(rail[row + offset]) === letter));
 }
 
 export function closeRow(rail: readonly string[], label: string): number {
   const row = labelRow(rail, label);
-  return row < 0 ? row : row + rotatedLabel(label).length;
+  return row < 0 ? row : row + labelLetters(label).length;
 }
