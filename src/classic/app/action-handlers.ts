@@ -1,7 +1,7 @@
 import type { ActionId } from "../../ui-core/actions/action-id.js";
 import type { OverlayContext } from "../../ui-core/controllers/focus-controller.js";
-import { modeSwitchSummary, nextMode } from "../../ui-core/actions/mode-cycle.js";
 import { cycleIdentity } from "../../ui-core/commands/identity-commands.js";
+import { cycleMode } from "../../ui-core/commands/mode-commands.js";
 import type { AppServices } from "../../ui-core/bootstrap/composition-root.js";
 import { notify, viewFullToast } from "../../ui-core/notify.js";
 import { formatCommandHelpMarkdown } from "../../ui-core/rendering/format-help.js";
@@ -217,16 +217,9 @@ export class ClassicActionHandlers {
       case "agents.previous":
         services.agents.cycle(action === "agents.next" ? 1 : -1);
         return;
-      case "app.cycle-mode": {
-        const mode = nextMode(services.session.getState().mode);
-        services.session.setMode(mode);
-        notify(services, `Mode · ${mode.toUpperCase()} — ${modeSwitchSummary(mode)} · ⇧⇥`, {
-          key: "mode",
-          level: "success",
-          durationMs: 1800,
-        });
+      case "app.cycle-mode":
+        cycleMode(services);
         return;
-      }
       case "app.cycle-identity":
         if (chord === "ctrl+i" && !services.capabilities.kittyKeyboard) return;
         cycleIdentity(services);
