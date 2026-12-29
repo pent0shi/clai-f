@@ -197,8 +197,8 @@ export function ClassicApp(
     ? undefined
     : identitySwitchHintLabel(session.identity, { kittyKeyboard: services.capabilities.kittyKeyboard });
   const frame = useMemo(
-    () => composerFrame({ columns, allocatedRows: layout.composer, text: composer.state.text, mode: session.mode, followUpMode: session.followUpMode, phase, unicode: feed.ink.unicode, metaLabel, themeHint: services.capabilities.themeHint, identity: session.identity, identitySwitchHint }),
-    [columns, layout.composer, composer.state.text, session.mode, session.followUpMode, phase, feed.ink.unicode, metaLabel, services.capabilities.themeHint, session.identity, identitySwitchHint],
+    () => composerFrame({ columns, allocatedRows: layout.composer, text: composer.state.text, mode: session.mode, followUpMode: session.followUpMode, phase, unicode: feed.ink.unicode, metaLabel, themeHint: services.capabilities.themeHint, identity: session.identity, identitySwitchHint, subagent: agentRun !== undefined }),
+    [columns, layout.composer, composer.state.text, session.mode, session.followUpMode, phase, feed.ink.unicode, metaLabel, services.capabilities.themeHint, session.identity, identitySwitchHint, agentRun !== undefined],
   );
   const blinkOn = Math.floor(snapshot.animationTick / 2) % 2 === 0;
   const frameWithBlink = useMemo(() => ({ ...frame, showCaret: frame.showCaret && blinkOn }), [frame, blinkOn]);
