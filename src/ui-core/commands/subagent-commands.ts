@@ -11,7 +11,7 @@ import {
   watchSubagents,
 } from "../rendering/subagent-source.js";
 import { subagentDurationLabel } from "../rendering/duration.js";
-import { MAIN_AGENT_ID } from "../agents/agent-views.js";
+import { MAIN_AGENT_ID } from "../agents/agent-id.js";
 import { subagentRoute } from "../agents/subagent-session.js";
 
 const STATUS_ICON: Readonly<Record<SubagentStatus, { readonly icon: string; readonly tone: PickerOptionTone }>> = {

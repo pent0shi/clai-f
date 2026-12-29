@@ -1,7 +1,6 @@
 import { AGENT_INFO_LABEL_WIDTH, agentInfoRows, agentInfoTitle } from "../../ui-core/agents/agent-info.js";
 import { agentRailEdge, type AgentRailRow } from "../../ui-core/agents/agent-rail.js";
-import { AGENT_TONE_TOKEN } from "../../ui-core/agents/agent-tone.js";
-import { subagentTone } from "../../ui-core/agents/agent-views.js";
+import { AGENT_TONE_TOKEN, subagentTone } from "../../ui-core/agents/agent-tone.js";
 import type { SubagentRun } from "../../agent/subagents/types.js";
 import { clipToWidth } from "../render/ansi-text.js";
 import type { InkTheme } from "../render/ink-theme.js";

@@ -1,13 +1,11 @@
 import { CancelCoordinator } from "../../app/controllers/cancel-coordinator.js";
 import { isLiveSubagentRun } from "../../agent/subagents/attention.js";
-import type { SubagentRun, SubagentStatus } from "../../agent/subagents/types.js";
+import type { SubagentRun } from "../../agent/subagents/types.js";
 import type { AppServices } from "../bootstrap/composition-root.js";
+import { subagentTone, type AgentTone } from "./agent-tone.js";
 import type { SubagentFeeds } from "./subagent-feeds.js";
+import { MAIN_AGENT_ID } from "./agent-id.js";
 import { createSubagentSession } from "./subagent-session.js";
-
-export const MAIN_AGENT_ID = "main";
-
-export type AgentTone = "idle" | "active" | "done" | "failed";
 
 export interface AgentTab {
   readonly id: string;
@@ -30,15 +28,7 @@ interface SubagentView {
   dispose(): void;
 }
 
-const STATUS_TONE: Readonly<Record<SubagentStatus, AgentTone>> = {
-  running: "active", stopping: "active", paused: "active",
-  completed: "done", partial: "done", stopped: "done",
-  error: "failed",
-};
-
 const STOPPED_NOTICE = "Agent stopped · Send it a message to continue";
-
-export const subagentTone = (run: Pick<SubagentRun, "status">): AgentTone => STATUS_TONE[run.status];
 
 const sameTab = (left: AgentTab, right: AgentTab | undefined): boolean =>
   right !== undefined && (Object.keys(left) as (keyof AgentTab)[]).every((key) => left[key] === right[key]);

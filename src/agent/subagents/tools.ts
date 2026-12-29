@@ -42,6 +42,7 @@ function summary(run: SubagentRun) {
     ...(run.maxRuntimeMs !== undefined ? { maxRuntimeMs: run.maxRuntimeMs } : {}),
     lastKnownSummaryAttempt: run.lastKnownSummary?.attempt,
     ...(run.inbox?.length ? { unreadMessages: run.inbox.length } : {}),
+    ...(run.followup?.from === "user" && run.followup.prompt ? { userDirection: excerpt(run.followup.prompt, 480) } : {}),
     ...(run.status === "paused" && run.pause ? { checkpoint: pauseDescription(run.pause) } : {}),
     ...(run.scope?.length && run.status === "running" ? { scope: displayScope(run.scope, run.workspace?.source ?? run.cwd) } : {}),
     ...(run.integration ? { integration: run.integration.status } : {}),

@@ -25,7 +25,7 @@ function subagentState(base: SessionState, run: SubagentRun, queued: readonly st
     title: run.title,
     running: isLiveSubagentRun(run),
     compacting: false,
-    followUpMode: "steer",
+    followUpMode: undefined,
     thinking: subagentReasoning(run.mode ?? "research")(provider, model),
     responder: IDLE_RESPONDER_STATE,
     subagents: { ...base.subagents, running: 0, settled: 0, total: 0, pendingDelivery: 0, implementing: 0, awaitingIntegration: 0 },
@@ -68,7 +68,7 @@ export function createSubagentSession(base: SessionController, id: string, spool
     abort: () => attempt(() => base.stopSubagent(id)),
     takeQueued: withdraw,
     removeQueued: withdraw,
-    sendQueuedNow: () => undefined,
+    sendQueuedNow: () => base.notice("info", "The agent reads waiting messages at its next step"),
     toggleFollowUpMode: () => false,
     setContextLimitTokens: (limit: number | undefined) => attempt(() => { base.subagents.setContextLimit(id, limit); }),
   };

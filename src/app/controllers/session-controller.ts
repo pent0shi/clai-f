@@ -149,7 +149,7 @@ export interface SessionState {
   readonly provider: ProviderId | undefined;
   readonly model: string | undefined;
   readonly running: boolean;
-  readonly followUpMode: FollowUpMode;
+  readonly followUpMode: FollowUpMode | undefined;
   readonly thinking: Readonly<ReasoningPreference>;
   readonly compacting: boolean;
   readonly historyLength: number;

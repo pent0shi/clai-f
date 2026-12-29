@@ -1,5 +1,7 @@
 import { graphemeSlice } from "./text-width.js";
 import { sanitizeDisplayText } from "./sanitize-display.js";
+import { MAIN_AGENT_ID } from "../agents/agent-id.js";
+import { statusTone, type AgentTone } from "../agents/agent-tone.js";
 
 /** Tools whose transcript card shows compact child rows instead of their raw JSON result. */
 export function isSubagentCallTool(name: string): boolean {
@@ -29,11 +31,11 @@ function flat(value: unknown): string {
   return text.length > MAX_TEXT ? `${graphemeSlice(text, 0, MAX_TEXT - 1)}…` : text;
 }
 
-function statusTone(status: string): SubagentCallTone {
-  if (status === "completed") return "ok";
-  if (status === "running" || status === "stopping") return "active";
-  if (status === "error" || status === "stopped") return "failed";
-  return "meta";
+const CALL_TONE: Readonly<Record<AgentTone, SubagentCallTone>> = { idle: "meta", active: "active", done: "ok", failed: "failed" };
+
+function callTone(status: string): SubagentCallTone {
+  const tone = statusTone(status);
+  return tone ? CALL_TONE[tone] : "meta";
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -48,7 +50,7 @@ function runSegments(run: Record<string, unknown>): SubagentCallSegment[] {
   const integration = flat(record(run.integration)?.status ?? run.integration);
   if (id) segments.push({ text: id, tone: "id" });
   if (mode) segments.push({ text: mode, tone: "meta" });
-  if (status) segments.push({ text: status, tone: statusTone(status) });
+  if (status) segments.push({ text: status, tone: callTone(status) });
   if (integration) segments.push({ text: integration, tone: integration === "conflict" || integration === "failed" ? "failed" : "meta" });
   return segments;
 }
@@ -119,4 +121,11 @@ export function subagentCallRows(name: string, output: string, input = ""): read
 /** The row's value as plain text, segments joined with ` · `. */
 export function subagentCallRowText(row: SubagentCallRow): string {
   return row.segments.map((segment) => segment.text).join(" · ");
+}
+
+export function subagentCallTarget(name: string, output: string): string | undefined {
+  if (name === "main.send") return MAIN_AGENT_ID;
+  if (!isSubagentCallTool(name)) return undefined;
+  const id = record(parseResult(output))?.id;
+  return typeof id === "string" ? id : undefined;
 }

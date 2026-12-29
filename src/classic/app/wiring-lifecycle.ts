@@ -88,9 +88,11 @@ export function attachWiring(host: WiringHost): void {
       host.disarmEscapeIfIdle();
       host.schedulePaint();
     }),
-    host.services.session.onTurnEnd((result) => {
-      host.ladder.disarmEscape();
-      host.turnStartedAtValue = undefined;
+    host.agents.main.session.onTurnEnd((result) => {
+      if (!host.agents.viewingSubagent) {
+        host.ladder.disarmEscape();
+        host.turnStartedAtValue = undefined;
+      }
       host.cwdValue = safeCwd();
       host.branchValue = undefined;
       host.schedulePaint();
@@ -167,7 +169,8 @@ export function onSessionChange(host: WiringHost): void {
     void refreshBranch(host);
     void host.services.plan.load(state.sessionId).catch(() => undefined);
   }
-  if (state.running && host.turnStartedAtValue === undefined) host.turnStartedAtValue = host.now();
+  if (state.running) host.turnStartedAtValue ??= host.now();
+  else if (host.agents.viewingSubagent) host.turnStartedAtValue = undefined;
   if (!state.running && !state.compacting) host.disarmEscapeIfIdle();
   host.queueSelectedValue = state.queued.length === 0 ? 0 : Math.min(host.queueSelectedValue, state.queued.length - 1);
   host.schedulePaint();

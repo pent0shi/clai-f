@@ -153,6 +153,7 @@ interface PendingSearchReveal extends ActiveSearchMatch {
 }
 
 const SEARCH_REVEAL_ATTEMPTS = 24;
+const FIRST_LAYOUT_ATTEMPTS = 24;
 
 interface SavedPosition {
   readonly windowStart: number;
@@ -501,8 +502,16 @@ function TranscriptViewImpl(props: TranscriptViewProps): ReactNode {
   useLayoutEffect(() => {
     const jump = pendingWindowJump.current;
     if (!jump) return;
-    const frame = requestAnimationFrame(() => {
+    let attempts = FIRST_LAYOUT_ATTEMPTS;
+    let superseded = false;
+    const apply = (): void => {
+      if (superseded) return;
       const sb = scrollRef.current;
+      attempts -= 1;
+      if (sb && attempts > 0 && !sb.viewport?.height) {
+        requestAnimationFrame(apply);
+        return;
+      }
       if (sb) {
         settleTranscriptLayout(renderer);
         applyTranscriptWindowJump(sb, pendingWindowJump.current ?? jump);
@@ -510,8 +519,9 @@ function TranscriptViewImpl(props: TranscriptViewProps): ReactNode {
       }
       pendingWindowJump.current = undefined;
       windowShiftPending.current = false;
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    requestAnimationFrame(apply);
+    return () => { superseded = true; };
   }, [mountWindow.start, mountWindow.end]);
 
   const savePosition = useRef<() => void>(undefined);

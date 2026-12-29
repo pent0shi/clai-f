@@ -21,7 +21,7 @@ export interface ComposerFrameInput {
   readonly text: string;
   readonly mode: Mode;
   readonly phase: ComposerPhase;
-  readonly followUpMode?: FollowUpMode;
+  readonly followUpMode?: FollowUpMode | undefined;
   readonly unicode: boolean;
   readonly metaLabel?: string | undefined;
   readonly themeHint?: ThemeHint | undefined;
@@ -64,7 +64,7 @@ export function composerFrame(input: ComposerFrameInput): ComposerFrame {
     budget,
   );
   const suspended = input.phase === "suspended";
-  const delivery = input.phase === "running" ? input.followUpMode ?? "steer" : undefined;
+  const delivery = input.phase === "running" ? input.followUpMode : undefined;
   const modeToken = composerBorderToken(input.mode);
 
   return {

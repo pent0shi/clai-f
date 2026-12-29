@@ -12,7 +12,7 @@ import { agentInfoLines, agentRailLines } from "../chrome/agent-rows.js";
 import { BlockRows } from "../feed/Feed.js";
 import { agentInfoHeight } from "../../ui-core/agents/agent-info.js";
 import { AGENT_RAIL_WIDTH, agentRailRows, agentRailWidth } from "../../ui-core/agents/agent-rail.js";
-import { MAIN_AGENT_ID } from "../../ui-core/agents/agent-views.js";
+import { MAIN_AGENT_ID } from "../../ui-core/agents/agent-id.js";
 import { Composer } from "../chrome/Composer.js";
 import { jumpToLatestOverlay } from "../chrome/jump-to-latest-row.js";
 import { QueueHiddenStrip } from "../chrome/QueueHiddenStrip.js";
