@@ -1267,7 +1267,7 @@ describe("isolated read-only subagent worker", () => {
   it("starts an attempt on the chosen model even when a fallback answered last", async () => {
     const fallback = { provider: "openai" as const, model: "gpt-4.1" };
     const chosenRoute = { provider: "openai" as const, model: "chosen" };
-    vi.mocked(streamWithProvider).mockResolvedValue(completion());
+    vi.mocked(streamWithProvider).mockImplementation(async (request) => ({ ...completion(), provider: request.provider!, model: request.model! }));
     await expect(runSubagent({ ...input, modelChain: [fallback] })).resolves.toBe(REPORT);
     expect(checkpoint?.route).toEqual(fallback);
     await expect(runSubagent({ ...input, modelChain: [fallback], checkpoint, followup: { prompt: "Check the caller." }, run: { ...input.run, attempt: 2, chosenRoute } })).resolves.toBe(REPORT);
