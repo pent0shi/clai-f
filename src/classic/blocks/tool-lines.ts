@@ -99,7 +99,7 @@ const SUBAGENT_TONE: Readonly<Record<SubagentCallTone, ThemeToken>> = {
 };
 
 function subagentRows(ctx: BlockContext, item: ToolItem) {
-  return item.status === "blocked" ? undefined : subagentCallRows(item.name, ctx.spool.tail(item.toolCallId));
+  return item.status === "blocked" ? undefined : subagentCallRows(item.name, ctx.spool.tail(item.toolCallId), item.argsDisplay);
 }
 
 function subagentHeaderLines(ctx: BlockContext, item: ToolItem, rows: NonNullable<ReturnType<typeof subagentRows>>): string[] {

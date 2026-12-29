@@ -3,7 +3,7 @@ import { sanitizeDisplayText } from "./sanitize-display.js";
 
 /** Tools whose transcript card shows compact child rows instead of their raw JSON result. */
 export function isSubagentCallTool(name: string): boolean {
-  return name.startsWith("subagent.");
+  return name.startsWith("subagent.") || name === "main.send";
 }
 
 export type SubagentCallTone = "id" | "title" | "meta" | "ok" | "active" | "failed";
@@ -67,6 +67,11 @@ function firstLine(text: unknown): string {
   return flat(line.replace(/^(#{1,6}\s+|[-*]\s+|>\s*)/, ""));
 }
 
+function messageRows(messages: readonly unknown[]): SubagentCallRow[] {
+  return messages.map(flat).filter(Boolean).slice(0, MAX_RUN_ROWS)
+    .map((text) => ({ label: "message", segments: [{ text, tone: "title" }] }));
+}
+
 function parseResult(output: string): unknown {
   const body = output.replace(EVIDENCE_HEADER, "").trim();
   if (!body.startsWith("{") && !body.startsWith("[")) return undefined;
@@ -82,8 +87,9 @@ function parseResult(output: string): unknown {
  * plus the report's first line. Undefined when the output isn't a subagent
  * result (errors and plain text keep the generic output preview).
  */
-export function subagentCallRows(name: string, output: string): readonly SubagentCallRow[] | undefined {
+export function subagentCallRows(name: string, output: string, input = ""): readonly SubagentCallRow[] | undefined {
   if (!isSubagentCallTool(name)) return undefined;
+  if (name === "main.send") return output.trim() ? messageRows([input]) : undefined;
   const value = parseResult(output);
   if (Array.isArray(value)) {
     const runs = value.map(record).filter((run): run is Record<string, unknown> => run !== undefined);
@@ -101,6 +107,8 @@ export function subagentCallRows(name: string, output: string): readonly Subagen
     return message ? [{ label: "agent", segments: [{ text: message, tone: "meta" }] }] : undefined;
   }
   const rows: SubagentCallRow[] = runRows("agent", run);
+  if (name === "subagent.send") rows.push(...messageRows([input]));
+  if (Array.isArray(run.messages)) rows.push(...messageRows(run.messages));
   const error = flat(run.error);
   if (error) rows.push({ label: "error", segments: [{ text: error, tone: "failed" }] });
   const report = firstLine(run.report);

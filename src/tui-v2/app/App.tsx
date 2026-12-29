@@ -20,7 +20,11 @@ import { useTaskDisclosureBinding } from "../components/plan/use-task-disclosure
 import { OverlayHost } from "../components/overlay/overlay-host.js";
 import { QueuePanel } from "../components/queue/queue-panel.js";
 import { ResponderPanel } from "../components/jobs/jobs-panel.js";
-import { SubagentsPanel } from "../components/jobs/subagents-panel.js";
+import { AgentRail } from "../components/agents/agent-rail.js";
+import { AgentInfoPanel } from "../components/agents/agent-info-panel.js";
+import { agentRailWidth } from "../../ui-core/agents/agent-rail.js";
+import type { AgentViewSnapshot } from "../../ui-core/agents/agent-views.js";
+import { useAgentViews } from "../../ui-core/react/use-agent-views.js";
 import { GoalPanel } from "../components/goal/goal-panel.js";
 import {
   chordFromKeyEvent,
@@ -39,7 +43,7 @@ import {
   useSessionField,
   useTranscriptField,
 } from "../../ui-core/react/use-transcript-meta.js";
-import { useServices, useTheme } from "../../ui-core/react/providers.js";
+import { ServicesProvider, useServices, useTheme } from "../../ui-core/react/providers.js";
 import { promptPlanApprovalIfNeeded } from "../../ui-core/plan/plan-lifecycle.js";
 import { StatusLine } from "../components/status/status-line.js";
 import { ToastHost } from "../components/toast/toast-host.js";
@@ -75,10 +79,21 @@ import { JumpToLatestOverlay } from "../components/status/jump-to-latest.js";
 
 
 export function App(): ReactNode {
+  const { agents } = useServices();
+  const view = useAgentViews(agents);
+  return (
+    <ServicesProvider services={view.services}>
+      <AgentWorkspace view={view} />
+    </ServicesProvider>
+  );
+}
+
+function AgentWorkspace({ view }: { readonly view: AgentViewSnapshot }): ReactNode {
   countRender("App");
   const { width, height } = useTerminalDimensions();
   const renderer = useRenderer();
   const services = useServices();
+  const { main } = services.agents;
   const theme = useTheme();
   useEffect(() => {
     renderer.setBackgroundColor(bgColor(theme.background));
@@ -126,9 +141,11 @@ export function App(): ReactNode {
       ) {
         clearEscapeCancellation();
       }
-      if (result.status === "completed") void promptPlanApprovalIfNeeded(services);
+      if (result.status === "completed") void promptPlanApprovalIfNeeded(main);
     });
-  }, [services]);
+  }, [services, main]);
+
+  useEffect(() => clearEscapeCancellation, [view.id]);
 
   useEffect(() => {
     const disarmWhenIdle = (): void => {
@@ -151,12 +168,12 @@ export function App(): ReactNode {
 
   useEffect(() => {
     let cancelled = false;
-    void maybeShowUpdateToast(services, () => cancelled).catch(() => {
+    void maybeShowUpdateToast(main, () => cancelled).catch(() => {
     });
     return () => {
       cancelled = true;
     };
-  }, [services]);
+  }, [main]);
 
   useEffect(() => {
     if (!hasPlan) setPlanVisibility("auto");
@@ -191,14 +208,15 @@ export function App(): ReactNode {
     planPresent && layout.plan.placement === "split"
       ? paneSlideWidth(panePresence.progress, layout.plan.width)
       : 0;
+  const railWidth = agentRailWidth(view.tabs, terminalWidth);
   const widthBudget = appWidthBudget({
-    terminalWidth,
+    terminalWidth: terminalWidth - railWidth,
     planPresent,
     planPlacement: layout.plan.placement,
     requestedSplitPlanWidth,
   });
   const horizontalPadding = widthBudget.horizontalPadding;
-  const contentInnerWidth = widthBudget.contentInnerWidth;
+  const contentInnerWidth = Math.max(0, terminalWidth - horizontalPadding * 2);
   const planChatGap = widthBudget.planChatGap;
   const splitPlanW = widthBudget.splitPlanWidth;
   const overlayPlanW = widthBudget.overlayReserveWidth;
@@ -309,6 +327,11 @@ export function App(): ReactNode {
         key.preventDefault();
         services.overlay.openJobs();
         notify(services, "Jobs panel", { key: "jobs", durationMs: 1200 });
+        break;
+      case "agents.next":
+      case "agents.previous":
+        key.preventDefault();
+        services.agents.cycle(action === "agents.next" ? 1 : -1);
         break;
       case "notice.view-full":
         key.preventDefault();
@@ -422,7 +445,7 @@ export function App(): ReactNode {
       style={{
         position: splitTasks ? "relative" : "absolute",
         top: splitTasks ? 0 : overlayAnimTop,
-        right: 0,
+        right: splitTasks ? 0 : railWidth,
         width: planPaneWidth,
         height: splitTasks ? "100%" : overlayPaneHeight,
         flexShrink: 0,
@@ -499,7 +522,7 @@ export function App(): ReactNode {
     clearEscapeCancellation();
     services.overlay.cancelBlockingPrompt();
     services.cancel.abortForeground();
-    notify(services, "Main agent stopped · Background work continues", {
+    notify(services, services.cancel.stoppedNotice, {
       key: "escape-foreground",
       durationMs: 2400,
     });
@@ -664,7 +687,7 @@ export function App(): ReactNode {
 
   const requestEscapeCancel = useCallback((): void => {
     handleEscapeCancellation(false);
-  }, []);
+  }, [services]);
 
   const startContextLimitEditing = useCallback((): void => {
     setContextLimitEditing(true);
@@ -717,6 +740,7 @@ export function App(): ReactNode {
           >
             <box style={{ flexGrow: 1, flexShrink: 1, flexDirection: "column", width: "100%", position: "relative" }}>
               <TranscriptView
+                key={view.id}
                 services={services}
                 theme={theme}
                 focused={focusContext === "transcript" && overlay.kind === "none"}
@@ -745,10 +769,11 @@ export function App(): ReactNode {
               width={transcriptContentWidth}
               blockingOverlay={blockingOverlay}
             />
-            <SubagentsPanel
-              services={services}
+            <AgentInfoPanel
+              agents={services.agents}
               theme={theme}
               width={transcriptContentWidth}
+              expanded={view.infoExpanded}
               blockingOverlay={blockingOverlay}
             />
             <GoalPanel
@@ -759,6 +784,9 @@ export function App(): ReactNode {
             />
           </box>
           {planPanel}
+          {railWidth > 0 ? (
+            <AgentRail agents={services.agents} tabs={view.tabs} theme={theme} unicode={services.capabilities.unicode} />
+          ) : null}
         </box>
 
         <OverlayHost
@@ -772,6 +800,7 @@ export function App(): ReactNode {
         {}
         <ComposerEditor
           services={services}
+          viewId={view.id}
           theme={theme}
           width={contentInnerWidth}
           height={composerMaxTextRows}

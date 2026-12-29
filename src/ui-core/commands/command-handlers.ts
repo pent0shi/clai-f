@@ -95,7 +95,7 @@ export function attachCommandHandlers(services: AppServices): void {
   c.setHandler("effort", (i) => handleReasoning(services, i));
   c.setHandler("history", (i) => handleHistory(services, i));
   c.setHandler("permissions", (i) => handlePermissions(services, i));
-  c.setHandler("output", (i) => handleOutput(services, i));
+  c.setHandler("output", (i) => handleOutput(services.agents.active, i));
   c.setHandler("plan", (i) => handlePlan(services, i));
   c.setHandler("view-plan", () => handlePlanPager(services));
   c.setHandler("implement", () => {
@@ -120,7 +120,7 @@ export function attachCommandHandlers(services: AppServices): void {
   c.setHandler("clear", () => void handleClear(services));
   c.setHandler("goal", (i) => handleGoal(services, i));
   c.setHandler("new", () => void handleNew(services));
-  c.setHandler("think", () => handleThink(services));
+  c.setHandler("think", () => handleThink(services.agents.active));
   c.setHandler("context", () => handleContext(services));
   c.setHandler("usage", () => handleUsage(services));
   c.setHandler("prompts", () => handlePrompts(services));

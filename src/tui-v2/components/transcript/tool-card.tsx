@@ -360,8 +360,8 @@ function useCardContent(props: CardProps) {
   const innerWidth = Math.max(0, paneWidth - 4);
   const tail = spool.tail(item.toolCallId);
   const presentation = presentTool(item);
-  const agentRows = useMemo(() => item.status === "blocked" ? undefined : subagentCallRows(item.name, tail),
-    [item.status, item.name, tail]);
+  const agentRows = useMemo(() => item.status === "blocked" ? undefined : subagentCallRows(item.name, tail, item.argsDisplay),
+    [item.status, item.name, item.argsDisplay, tail]);
   const pagerOnly = item.name === "fs.read" || item.name === "image.view" || agentRows !== undefined;
   const batchName = isBatchToolName(item.name);
   const sections = useMemo(() => batchName && tail ? buildBatchCardsFromSpool(tail) : [], [batchName, tail]);

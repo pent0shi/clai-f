@@ -58,6 +58,8 @@ export class ClassicActionHandlers {
       case "app.help":
       case "app.toggle-plan":
       case "app.jobs":
+      case "agents.next":
+      case "agents.previous":
       case "app.cycle-mode":
       case "app.cycle-identity":
       case "app.redraw":
@@ -210,6 +212,10 @@ export class ClassicActionHandlers {
         return;
       case "app.jobs":
         services.overlay.openJobs();
+        return;
+      case "agents.next":
+      case "agents.previous":
+        services.agents.cycle(action === "agents.next" ? 1 : -1);
         return;
       case "app.cycle-mode": {
         const mode = nextMode(services.session.getState().mode);
