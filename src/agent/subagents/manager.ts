@@ -5,8 +5,9 @@ import { isValidSubagentParentId, restoreSubagentRun, sanitizeSubagentRun, sanit
 import { subagentReportStatus } from "./report.js";
 import { acknowledgedDelivery, PAUSE_DECISION } from "./handoff.js";
 import { settlementNotice, workerSettlement } from "./settlement.js";
-import { resolveSubagentModelChain, subagentModelChainBlocked } from "./model-chain.js";
+import { resolveSubagentModelChain, subagentModelChainBlocked, type SubagentModelRoute } from "./model-chain.js";
 import { DEFAULT_IDENTITY, type Identity } from "../../identity.js";
+import type { ReasoningPreference } from "../../types.js";
 import type { SubagentActivity, SubagentPause, SubagentAssignment, SubagentCheckpoint, SubagentEvent, SubagentFollowup, SubagentIntegration, SubagentMessage, SubagentMessageDraft, SubagentRun, SubagentSibling, SubagentStore, SubagentToolAuthorizer, SubagentWorker, SubagentWorkspace } from "./types.js";
 import type { AgentEvent } from "../events.js";
 import type { OperationUsageSnapshot } from "../../llm/operation-usage.js";
@@ -53,6 +54,8 @@ type Child = {
   pauser?: AbortController | undefined;
   held?: boolean | undefined;
   sent?: number | undefined;
+  routeChange?: SubagentModelRoute | undefined;
+  compactionRequested?: boolean | undefined;
   integrating?: boolean;
   persistenceTimer?: ReturnType<typeof setTimeout> | undefined;
   checkpoint?: SubagentCheckpoint | undefined;
@@ -407,6 +410,29 @@ export class SubagentManager {
     return child.run;
   }
 
+  chooseRoute(id: string, { provider, model }: SubagentModelRoute): SubagentRun {
+    const child = this.child(id);
+    const chosenRoute = { provider, model };
+    if (child.controller) child.routeChange = chosenRoute;
+    return this.configure(child, { chosenRoute, activeProvider: provider, activeModel: model });
+  }
+
+  chooseThinking(id: string, chosenThinking: ReasoningPreference): SubagentRun {
+    return this.configure(this.child(id), { chosenThinking });
+  }
+
+  requestCompaction(id: string): SubagentRun {
+    const child = this.child(id);
+    child.compactionRequested = true;
+    return this.snapshot(child.run);
+  }
+
+  private configure(child: Child, choices: Partial<SubagentRun>): SubagentRun {
+    child.run = this.snapshot({ ...child.run, ...choices });
+    this.changed(child, true);
+    return child.run;
+  }
+
   send(id: string, draft: SubagentMessageDraft): SubagentRun {
     this.assertAvailable();
     const child = this.child(id);
@@ -488,7 +514,7 @@ export class SubagentManager {
     this.assertUnique(child.assignment);
     this.assertCapacity(1);
     this.assertScopeAvailable(child.assignment, child.run.id);
-    this.assertLaunchModels();
+    if (!child.run.chosenRoute) this.assertLaunchModels();
     const workspace = this.restartWorkspace(child.run, fresh);
     return this.startNextAttempt(child, workspace, fresh, followup, drained?.unread ?? inbox);
   }
@@ -582,9 +608,20 @@ export class SubagentManager {
     return !this.disposed && this.children.get(child.run.id) === child && child.controller === controller && !controller.signal.aborted;
   }
 
-  private workerHooks(child: Child, controller: AbortController): Pick<Parameters<SubagentWorker>[0], "emit" | "observe" | "takeMessages" | "sendToMain" | "noteRoute" | "noteContextTokens" | "saveSummary" | "saveCheckpoint"> {
+  private workerHooks(child: Child, controller: AbortController): Pick<Parameters<SubagentWorker>[0], "emit" | "observe" | "takeMessages" | "takeRoute" | "takeCompaction" | "chosenThinking" | "sendToMain" | "noteRoute" | "noteContextTokens" | "saveSummary" | "saveCheckpoint"> {
     return {
       observe: (event) => { if (this.isCurrent(child, controller)) this.publish(child, event); },
+      chosenThinking: () => child.run.chosenThinking,
+      takeRoute: () => {
+        const route = this.isCurrent(child, controller) ? child.routeChange : undefined;
+        if (route) child.routeChange = undefined;
+        return route;
+      },
+      takeCompaction: () => {
+        const requested = this.isCurrent(child, controller) && child.compactionRequested === true;
+        if (requested) child.compactionRequested = false;
+        return requested;
+      },
       takeMessages: () => {
         const messages = this.isCurrent(child, controller) ? child.run.inbox ?? [] : [];
         if (!messages.length) return messages;
@@ -649,6 +686,7 @@ export class SubagentManager {
     child.pauser = pauser;
     child.held = false;
     child.sent = 0;
+    child.routeChange = undefined;
     this.idleCheckpoints.delete(child);
     this.live.add(child);
     const id = child.run.id;

@@ -1,4 +1,4 @@
-import type { ChatMessage, ProviderId, ToolCall } from "../../types.js";
+import type { ChatMessage, ProviderId, ReasoningPreference, ToolCall } from "../../types.js";
 import type { RiskDecision } from "../../safety/classifier.js";
 import type { SubagentModelRoute } from "./model-chain.js";
 import type { OperationUsageSnapshot } from "../../llm/operation-usage.js";
@@ -109,6 +109,8 @@ export interface SubagentRun extends SubagentAssignment {
   readonly outbox?: readonly SubagentMessage[] | undefined;
   readonly activeProvider?: ProviderId | undefined;
   readonly activeModel?: string | undefined;
+  readonly chosenRoute?: Readonly<SubagentModelRoute> | undefined;
+  readonly chosenThinking?: Readonly<ReasoningPreference> | undefined;
   readonly contextLimitTokens?: number | undefined;
   readonly contextTokens?: number | undefined;
   readonly id: string;
@@ -177,6 +179,9 @@ export interface SubagentWorkerInput {
   readonly saveCheckpoint?: ((checkpoint: SubagentCheckpoint) => void) | undefined;
   readonly saveSummary?: ((report: string) => void) | undefined;
   readonly modelChain?: readonly SubagentModelRoute[] | undefined;
+  readonly takeRoute?: (() => SubagentModelRoute | undefined) | undefined;
+  readonly takeCompaction?: (() => boolean) | undefined;
+  readonly chosenThinking?: (() => ReasoningPreference | undefined) | undefined;
   readonly noteRoute?: ((route: SubagentModelRoute) => void) | undefined;
   readonly contextLimitTokens?: (() => number | undefined) | undefined;
   readonly noteContextTokens?: ((tokens: number) => void) | undefined;

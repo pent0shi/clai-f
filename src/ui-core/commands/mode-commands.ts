@@ -4,7 +4,7 @@ import { notify } from "../notify.js";
 
 export function settingBelongsToMainAgent(services: AppServices, setting: string): boolean {
   if (!services.agents.viewingSubagent) return false;
-  notify(services, `${setting} belongs to the main agent · Open its tab to change it`, {
+  notify(services, `${setting} belongs to the main agent · Open its tab first`, {
     key: "main-agent-setting",
     durationMs: 2400,
   });

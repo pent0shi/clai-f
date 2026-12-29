@@ -4,12 +4,24 @@ import type { SessionController, SessionState } from "../../app/controllers/sess
 import { IDLE_RESPONDER_STATE } from "../../app/controllers/session-responder.js";
 import { isLiveSubagentRun } from "../../agent/subagents/attention.js";
 import { subagentContextLimit } from "../../agent/subagents/context-limit.js";
+import type { SubagentModelRoute } from "../../agent/subagents/model-chain.js";
 import { subagentReasoning } from "../../agent/subagents/reasoning.js";
 import { subagentSessionId, type SubagentMessage, type SubagentRun } from "../../agent/subagents/types.js";
+import { prefetchProviderCatalog } from "../../llm/catalog-prefetch.js";
+import { publishRouteReasoningVocabulary } from "../../llm/route-vocabulary.js";
 import { formatContextChip } from "../../llm/token-usage.js";
+import { getProviderModel } from "../../store/config.js";
+import type { ProviderId, ReasoningPreference } from "../../types.js";
 
-export function subagentRoute(run: SubagentRun): Pick<SubagentRun, "provider" | "model"> {
-  return { provider: run.activeProvider ?? run.provider, model: run.activeModel ?? run.model };
+const subagentSessions = new WeakSet<SessionController>();
+
+export const isSubagentSession = (session: SessionController): boolean => subagentSessions.has(session);
+
+export function subagentRoute(run: SubagentRun): SubagentModelRoute {
+  return {
+    provider: run.activeProvider ?? run.chosenRoute?.provider ?? run.provider,
+    model: run.activeModel ?? run.chosenRoute?.model ?? run.model,
+  };
 }
 
 function subagentState(base: SessionState, run: SubagentRun, queued: readonly string[]): SessionState {
@@ -26,7 +38,7 @@ function subagentState(base: SessionState, run: SubagentRun, queued: readonly st
     running: isLiveSubagentRun(run),
     compacting: false,
     followUpMode: undefined,
-    thinking: subagentReasoning(run.mode ?? "research")(provider, model),
+    thinking: run.chosenThinking ?? subagentReasoning(run.mode ?? "research")(provider, model),
     responder: IDLE_RESPONDER_STATE,
     subagents: { ...base.subagents, running: 0, settled: 0, total: 0, pendingDelivery: 0, implementing: 0, awaitingIntegration: 0 },
     contextSnapshot: undefined,
@@ -57,11 +69,25 @@ export function createSubagentSession(base: SessionController, id: string, spool
     const message = run()?.inbox?.[index];
     return message && base.subagents.withdraw(id, message.id)?.text;
   };
+  const chooseRoute = (change: Partial<SubagentModelRoute>): void => attempt(() => {
+    const current = run();
+    if (!current) return;
+    const route = { ...subagentRoute(current), ...change };
+    void prefetchProviderCatalog(route.provider).catch(() => undefined);
+    publishRouteReasoningVocabulary(route.provider, route.model);
+    base.subagents.chooseRoute(id, route);
+  });
   const overrides: Partial<Record<keyof SessionController, unknown>> = {
     spool,
     getState: () => {
       const current = run();
       return current ? subagentState(base.getState(), current, queued(current.inbox)) : base.getState();
+    },
+    setProvider: (provider: ProviderId | undefined) => { if (provider) chooseRoute({ provider, model: getProviderModel(provider) }); },
+    setModel: (model: string | undefined) => { if (model) chooseRoute({ model }); },
+    setSessionThinking: ({ enabled, effort }: ReasoningPreference) => {
+      attempt(() => { base.subagents.chooseThinking(id, { enabled, effort }); });
+      return false;
     },
     submit: async (text: string) => send(text),
     enqueue: send,
@@ -74,7 +100,7 @@ export function createSubagentSession(base: SessionController, id: string, spool
   };
   const sessionId = asSessionId(subagentSessionId({ parentSessionId: base.subagents.parentSessionId, id }));
   const methods = new Map<PropertyKey, unknown>();
-  return new Proxy(base, {
+  const session = new Proxy(base, {
     get(target, key) {
       if (key === "sessionId") return sessionId;
       if (Object.hasOwn(overrides, key)) return overrides[key as keyof SessionController];
@@ -84,4 +110,6 @@ export function createSubagentSession(base: SessionController, id: string, spool
       return methods.get(key);
     },
   });
+  subagentSessions.add(session);
+  return session;
 }

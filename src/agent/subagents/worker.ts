@@ -14,7 +14,7 @@ import { executeImplementCall, prepareImplementCall, type ImplementCallContext }
 import { assignmentMessage, directionText, followupMessage, historyContext, HistoryTokenMeter } from "./worker-history.js";
 import { subagentContextLimit } from "./context-limit.js";
 import { subagentReportStatus } from "./report.js";
-import { adaptSubagentHistory, runSubagentModelRotation, type SubagentModelRoute } from "./model-chain.js";
+import { adaptSubagentHistory, preferRoute, runSubagentModelRotation, sameRoute, type SubagentModelRoute } from "./model-chain.js";
 import { PauseWorker, WorkerSlice } from "./worker-budget.js";
 import { ResearchEvidence, researchReadIdentity } from "./research-evidence.js";
 import { MODEL_ONLY_REPAIR_LIMIT } from "../turn/turn-counters.js";
@@ -61,7 +61,7 @@ function assistantMessage(completion: CompletionResult, calls?: NativeToolCall[]
 class SubagentAttempt {
   private readonly profile: WorkerProfile;
   private readonly tools: ToolDefinition[];
-  private readonly candidates: SubagentModelRoute[];
+  private candidates: readonly SubagentModelRoute[];
   private readonly messages: ChatMessage[];
   private readonly implement?: ImplementCallContext | undefined;
   private readonly repeatedEvidence: Map<string, number>;
@@ -95,7 +95,7 @@ class SubagentAttempt {
     if (run.mode !== "implement") this.research = new ResearchEvidence(checkpoint?.finished ? undefined : checkpoint?.research);
     this.profile = PROFILES[run.mode ?? "research"];
     this.tools = structuredClone([...this.profile.tools]);
-    this.candidates = modelChain?.length ? [...modelChain] : [{ provider: run.provider, model: run.model }];
+    this.candidates = run.chosenRoute ? preferRoute(run.chosenRoute, modelChain) : modelChain?.length ? [...modelChain] : [{ provider: run.provider, model: run.model }];
     this.messages = checkpoint ? structuredClone([...checkpoint.messages]) : [];
     this.meter = new HistoryTokenMeter(this.messages);
     this.toolTokens = estimateToolSchemaTokens(this.tools);
@@ -112,8 +112,8 @@ class SubagentAttempt {
   }
 
   async run(): Promise<string> {
-    const saved = this.input.checkpoint?.route;
-    const initial = Math.max(0, this.candidates.findIndex((route) => route.provider === saved?.provider && route.model === saved.model));
+    const saved = this.input.run.chosenRoute ? undefined : this.input.checkpoint?.route;
+    const initial = Math.max(0, this.candidates.findIndex((route) => saved && sameRoute(route, saved)));
     this.prepareRoute(this.candidates[initial]!, initial);
     this.restoreHistory();
     if (this.pending) this.activity.announce(this.pending.calls, this.pending.next);
@@ -122,6 +122,7 @@ class SubagentAttempt {
     for (;;) {
       this.signal.throwIfAborted();
       this.slice.checkTime();
+      this.applyRouteChange();
       this.applyBudget(this.candidates[this.routeIndex]!);
       await this.executePending();
       this.applyFollowup();
@@ -131,11 +132,19 @@ class SubagentAttempt {
     }
   }
 
+  private applyRouteChange(): void {
+    const route = this.input.takeRoute?.();
+    if (!route) return;
+    this.candidates = preferRoute(route, this.input.modelChain);
+    this.routeIndex = 0;
+    this.input.emit({ kind: "notice", text: boundedOutput(`Model changed to ${route.provider}/${route.model}`) });
+  }
+
   private prepareRoute(route: SubagentModelRoute, index: number): void {
-    const { checkpoint, modelChain } = this.input;
+    const { checkpoint, modelChain, run } = this.input;
     const saved = checkpoint?.route;
-    const sameRoute = saved ? route.provider === saved.provider && route.model === saved.model : index === 0 && !modelChain?.length;
-    const pinned = sameRoute ? checkpoint?.nativeTools : undefined;
+    const resumed = saved ? sameRoute(route, saved) : index === 0 && !modelChain?.length && !run.chosenRoute;
+    const pinned = resumed ? checkpoint?.nativeTools : undefined;
     const native = pinned ?? (resolveToolDialect(route.provider, route.model) !== "none");
     const system = () => profileSystem(this.profile, this.identity) + (native ? "" : `\n${FENCED_PROTOCOL}\nAvailable tool schemas:\n${JSON.stringify(this.tools)}`);
     if (!this.messages.length) {
@@ -341,8 +350,10 @@ class SubagentAttempt {
   }
 
   private compact(): void {
-    if (this.reportReason || this.estimate() + this.compactionReserve < this.researchLimit) return;
-    this.reportReason = "model context window requires compaction";
+    if (this.reportReason) return;
+    const requested = this.messages.length > 2 && this.input.takeCompaction?.() === true;
+    if (!requested && this.estimate() + this.compactionReserve < this.researchLimit) return;
+    this.reportReason = requested ? "requested by the user" : "model context window requires compaction";
     this.messages.push({ role: "user", content: `Compact the evidence: ${this.reportReason}. Do not call tools. ${this.profile.compact}` });
     this.input.emit({ kind: "notice", text: `Compacting evidence to continue: ${this.reportReason}` });
     this.activity.startCompaction(this.estimate());
@@ -379,7 +390,7 @@ class SubagentAttempt {
     if (inputTokens + this.compactionReserve + this.contextMargin > this.contextLimit || maxTokens <= 0) throw new Error("Incomplete report: request context budget exhausted");
     return {
       provider: route.provider, model: route.model, messages, maxTokens, signal: this.signal,
-      thinking: this.profile.thinking(route.provider, route.model), purpose: this.profile.purpose,
+      thinking: this.input.chosenThinking?.() ?? this.profile.thinking(route.provider, route.model), purpose: this.profile.purpose,
       allowModelFallback: false, preferModelFallback: false,
       ...(this.native ? { tools: this.tools, toolChoice: reporting ? "none" as const : "auto" as const, parallelToolCalls: !reporting } : {}),
     };

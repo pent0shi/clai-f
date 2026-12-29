@@ -2,8 +2,9 @@ import type { CommandInvocation } from "../../app/commands/command.js";
 import type { AppServices } from "../bootstrap/composition-root.js";
 import { getConfig, getSubagentModelChain, updateConfig } from "../../store/config.js";
 import { resolveSubagentStrategy, subagentStrategySetting, type SubagentStrategySetting } from "../../agent/subagents/strategy.js";
+import { subagentContextLimit } from "../../agent/subagents/context-limit.js";
 import { openSubagentModelEditor } from "./subagent-models-editor.js";
-import { DEFAULT_SUBAGENT_CAPACITY, MAX_SUBAGENT_CAPACITY, type SubagentStatus } from "../../agent/subagents/types.js";
+import { DEFAULT_SUBAGENT_CAPACITY, MAX_SUBAGENT_CAPACITY, type SubagentRun, type SubagentStatus } from "../../agent/subagents/types.js";
 import type { PickerOption, PickerOptionTone } from "../rendering/picker-filter.js";
 import {
   isLiveSubagentRun,
@@ -25,6 +26,21 @@ const STATUS_ICON: Readonly<Record<SubagentStatus, { readonly icon: string; read
 };
 
 type OrchestrationManager = AppServices["session"]["subagents"];
+
+export function compactSubagent(services: AppServices, run: SubagentRun): void {
+  services.session.subagents.requestCompaction(run.id);
+  services.session.notice("info", isLiveSubagentRun(run)
+    ? "This agent compacts its context at its next step"
+    : "This agent compacts its context when it continues · Send it a message");
+}
+
+export function showSubagentContext({ session }: AppServices, run: SubagentRun): void {
+  const { provider, model } = subagentRoute(run);
+  const tokens = (value: number): string => value.toLocaleString("en-US");
+  const used = run.contextTokens ? `~${tokens(run.contextTokens)} tokens (estimate)` : "size unknown until the agent runs";
+  const limit = `limit ${tokens(subagentContextLimit(provider, model, run.contextLimitTokens))}${run.contextLimitTokens === undefined ? "" : " (custom)"}`;
+  session.notice("info", `context: ${used} · ${limit}`);
+}
 
 const ORCHESTRATION_EFFECT = {
   on: "the main agent may delegate independent research and isolated implementation work; /subagents opens their views",

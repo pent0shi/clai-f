@@ -11,6 +11,7 @@ import type { SubagentPause, SubagentEvent, SubagentIntegration, SubagentMessage
 import { redactSecrets } from "../llm/provider.js";
 import { sanitizeDisplayText } from "../ui-core/rendering/sanitize-display.js";
 import { getHistoryDir } from "./paths.js";
+import { sanitizeThinking } from "./session-model.js";
 
 export const SUBAGENT_LIMITS = Object.freeze({ records: 24, events: 96, chars: 128_000, report: 4 * 1024 * 1024, title: 120, prompt: 12_000, context: 24_000, messages: 32 });
 const MAX_ARCHIVED_ATTEMPTS = SUBAGENT_LIMITS.records * 2;
@@ -140,6 +141,16 @@ function cleanMessages(messages: readonly SubagentMessage[]): readonly SubagentM
   })));
 }
 
+function cleanChoices({ chosenRoute, chosenThinking }: SubagentRun): Pick<SubagentRun, "chosenRoute" | "chosenThinking"> {
+  const thinking = sanitizeThinking(chosenThinking);
+  return {
+    ...(chosenRoute && nonblank(chosenRoute.provider, 128) && nonblank(chosenRoute.model, 256) ? { chosenRoute: Object.freeze({
+      provider: sanitizeSubagentText(chosenRoute.provider) as SubagentRun["provider"], model: sanitizeSubagentText(chosenRoute.model),
+    }) } : {}),
+    ...(thinking ? { chosenThinking: Object.freeze(thinking) } : {}),
+  };
+}
+
 export function sanitizeSubagentRun(run: SubagentRun): SubagentRun {
   if (sanitized.has(run)) return run;
   const clean = (value: string, maximum: number): string => sanitizeSubagentText(value).slice(0, maximum);
@@ -165,6 +176,7 @@ export function sanitizeSubagentRun(run: SubagentRun): SubagentRun {
     model: clean(run.model, 256),
     activeProvider: cleanOptional(run.activeProvider, 128) as SubagentRun["activeProvider"],
     activeModel: cleanOptional(run.activeModel, 256),
+    ...cleanChoices(run),
     ...(isSubagentContextLimit(run.contextLimitTokens) ? { contextLimitTokens: run.contextLimitTokens } : {}),
     ...(validTokenCount(run.contextTokens) ? { contextTokens: run.contextTokens } : {}),
     error: cleanOptional(run.error, 4096),
