@@ -290,9 +290,17 @@ function validRun(value: unknown, parentSessionId: string): value is SubagentRun
     && validRunScope(run) && validDelivery(run) && validEvents(run.events);
 }
 
+const LEGACY_DIRECTION_CHARS = 2_000;
+
+function restoredInbox(run: SubagentRun): Pick<SubagentRun, "inbox"> {
+  const direction: unknown = Reflect.get(run, "queuedDirection");
+  if (run.inbox?.length || typeof direction !== "string" || !nonblank(direction, LEGACY_DIRECTION_CHARS)) return {};
+  return { inbox: [{ id: `direction-${run.attempt}`, from: "main", text: direction, timestamp: run.updatedAt }] };
+}
+
 export function restoreSubagentRun(value: unknown, parentSessionId: string): SubagentRun | undefined {
   if (!validRun(value, parentSessionId)) return undefined;
-  const run: SubagentRun = { ...value, recovery: value.events.length || value.report || value.lastKnownSummary ? "history" : "fresh" };
+  const run: SubagentRun = { ...value, ...restoredInbox(value), recovery: value.events.length || value.report || value.lastKnownSummary ? "history" : "fresh" };
   if (run.status !== "running" && run.status !== "stopping") return sanitizeSubagentRun(run);
   return sanitizeSubagentRun({
     ...run, status: "stopped", report: undefined, resultAcknowledged: false, deliveredReportChars: 0, error: "Interrupted before completion; restart explicitly.",

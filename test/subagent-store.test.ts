@@ -52,6 +52,17 @@ Ordinary \path`;
     expect(restoreSubagentRun({ ...run(), startedAt: "5000" }, "parent")).toBeUndefined();
   });
 
+  it("carries a direction queued by an earlier release into the inbox", () => {
+    const interrupted = { ...run({ status: "running", report: undefined }), queuedDirection: "Check only the caller" };
+    const restored = restoreSubagentRun(interrupted, "parent")!;
+    expect(restored).toMatchObject({ status: "stopped", inbox: [{ from: "main", text: "Check only the caller", timestamp: 2 }] });
+    expect(restored).not.toHaveProperty("queuedDirection");
+    expect(restoreSubagentRun(restored, "parent")?.inbox).toEqual(restored.inbox);
+    for (const queuedDirection of ["", " ", 42, "x".repeat(2_001)]) {
+      expect(restoreSubagentRun({ ...run(), queuedDirection }, "parent")?.inbox).toBeUndefined();
+    }
+  });
+
   it("retains an acknowledged pause past the finished-record limit and rejects invalid handoffs", () => {
     const { store } = fixture();
     const pause = { status: "paused" as const, reason: "time" as const, elapsedMs: 360_000, toolCalls: 2, recentCalls: ["fs.read file.ts"] };
