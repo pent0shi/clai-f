@@ -27,6 +27,7 @@ export interface ComposerFrameInput {
   readonly themeHint?: ThemeHint | undefined;
   readonly identity?: Identity | undefined;
   readonly identitySwitchHint?: string | undefined;
+  readonly subagent?: boolean | undefined;
 }
 
 export interface ComposerFrame {
@@ -82,6 +83,7 @@ export function composerFrame(input: ComposerFrameInput): ComposerFrame {
       width: textWidth,
       newlineLabel: CLASSIC_NEWLINE_LABEL,
       identitySwitchHint: input.identitySwitchHint,
+      subagent: input.subagent,
       unicode: input.unicode,
     }),
     showCaret: !suspended,

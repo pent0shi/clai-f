@@ -854,6 +854,7 @@ export const ComposerEditor = memo(function ComposerEditor(props: ComposerEditor
           width: inputWidth - COMPOSER_CHROME_COLUMNS,
           newlineLabel: resolveNewlineHint(services.capabilities).label,
           identitySwitchHint,
+          subagent: services.agents.viewingSubagent,
         })}
         width={inputWidth}
         boxHeight={boxHeight}

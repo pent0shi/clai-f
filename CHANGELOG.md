@@ -4,10 +4,11 @@
 
 ### Subagents as first-class agent views
 
-- Show every subagent in its own tab on the right edge of Classic and OpenTUI, with the same transcript, tool cards, task pane, composer and context chip as the main agent. Tab labels read top to bottom and are yellow while running or paused, green when completed or stopped, and red when failed. `✕` closes a tab without stopping its agent; `/subagents` or a click on a subagent tool card reopens it.
+- Show every subagent in its own tab on the right edge of Classic and OpenTUI, with the same transcript, tool cards, task pane, composer and context chip as the main agent. Tab labels are rotated to read top to bottom and are yellow while running or paused, green when completed or stopped, and red when failed. `✕` closes a tab without stopping its agent; `/subagents` or a click on a subagent tool card reopens it.
 - Replace the subagent pager views and the strip above the composer with a collapsible details block in the agent's own view.
 - Add two-way messaging: the main agent uses `subagent.send` and `subagent.pause`, subagents use `main.send`, and you can type directly in a subagent's tab. A running agent reads messages at its next step, a settled one continues in a new attempt, and every prompt tells the agent whether you or the main agent sent it.
 - Replace `/subagents steer` and `/subagents restart <id> <direction>` with `/subagents send`, and add `/subagents pause`. `Ctrl+PageUp` and `Ctrl+PageDown` switch agent tabs.
+- Keep mode and identity switching with the main agent: their shortcuts show a notice in a subagent's tab instead of changing the main session and stopping its workers.
 
 ## v6.2.1 — 2026-12-29
 

@@ -2,7 +2,7 @@
 
 import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { TextAttributes, type BoxRenderable, type MouseEvent } from "@opentui/core";
-import { AGENT_RAIL_WIDTH, agentRailAction, agentRailEdge, agentRailRows } from "../../../ui-core/agents/agent-rail.js";
+import { AGENT_RAIL_WIDTH, agentRailAction, agentRailRows } from "../../../ui-core/agents/agent-rail.js";
 import { AGENT_TONE_TOKEN } from "../../../ui-core/agents/agent-tone.js";
 import type { AgentTab, AgentViews } from "../../../ui-core/agents/agent-views.js";
 import { colorHex, type Theme } from "../../../ui-core/rendering/theme.js";
@@ -48,10 +48,11 @@ export const AgentRail = memo(function AgentRail(props: AgentRailProps): ReactNo
           const attributes = tab?.active ? TextAttributes.BOLD : TextAttributes.NONE;
           return (
             <span key={index}>
-              <span style={{ fg: theme.hint }}>{agentRailEdge(row, unicode)}</span>
+              <span style={{ fg: theme.hint }}>{row.left}</span>
               <span style={{ fg: tab ? colorHex(theme[AGENT_TONE_TOKEN[tab.tone]]) : theme.hint, attributes, ...(tab?.active ? { bg: theme.chip } : {}) }}>
                 {row.text}
               </span>
+              <span style={{ fg: theme.hint }}>{row.right}</span>
               {index < rows.length - 1 ? "\n" : ""}
             </span>
           );

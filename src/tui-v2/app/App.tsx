@@ -66,8 +66,8 @@ import {
 } from "../../ui-core/actions/cancel-timing.js";
 import { notify, notifyWarn, viewFullToast } from "../../ui-core/notify.js";
 import { maybeShowUpdateToast } from "../../ui-core/commands/startup-update.js";
-import { modeSwitchSummary, nextMode } from "../../ui-core/actions/mode-cycle.js";
 import { cycleIdentity } from "../../ui-core/commands/identity-commands.js";
+import { cycleMode } from "../../ui-core/commands/mode-commands.js";
 import {
   appWidthBudget,
   focusAfterPlanSuppression,
@@ -337,11 +337,10 @@ function AgentWorkspace({ view }: { readonly view: AgentViewSnapshot }): ReactNo
         key.preventDefault();
         viewFullToast(services);
         break;
-      case "app.cycle-mode": {
+      case "app.cycle-mode":
         key.preventDefault();
-        cycleMode();
+        cycleMode(services);
         break;
-      }
       case "app.cycle-identity": {
         if (chord === "ctrl+i" && !services.capabilities.kittyKeyboard) break;
         key.preventDefault();
@@ -616,17 +615,6 @@ function AgentWorkspace({ view }: { readonly view: AgentViewSnapshot }): ReactNo
       key: "thinking",
       durationMs: 1500,
     });
-  }, [services]);
-
-  const cycleMode = useCallback((): void => {
-    const current = services.session.getState().mode;
-    const target = nextMode(current);
-    services.session.setMode(target);
-    notify(
-      services,
-      `Mode · ${target.toUpperCase()} — ${modeSwitchSummary(target)} · ⇧⇥`,
-      { key: "mode", level: "success", durationMs: 1800 },
-    );
   }, [services]);
 
   const toggleOutput = useCallback((): void => {

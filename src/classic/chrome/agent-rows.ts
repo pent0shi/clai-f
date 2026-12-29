@@ -1,5 +1,5 @@
 import { AGENT_INFO_LABEL_WIDTH, agentInfoRows, agentInfoTitle } from "../../ui-core/agents/agent-info.js";
-import { agentRailEdge, type AgentRailRow } from "../../ui-core/agents/agent-rail.js";
+import type { AgentRailRow } from "../../ui-core/agents/agent-rail.js";
 import { AGENT_TONE_TOKEN, subagentTone } from "../../ui-core/agents/agent-tone.js";
 import type { SubagentRun } from "../../agent/subagents/types.js";
 import { clipToWidth } from "../render/ansi-text.js";
@@ -7,10 +7,10 @@ import type { InkTheme } from "../render/ink-theme.js";
 
 export function agentRailLines(ink: InkTheme, rows: readonly AgentRailRow[]): readonly string[] {
   return rows.map((row) => {
-    const edge = ink.fg("hint", agentRailEdge(row, ink.unicode));
-    if (!row.tab) return edge + ink.fg("hint", row.text);
+    if (!row.tab) return ink.fg("hint", row.left + row.text + row.right);
     const fg = AGENT_TONE_TOKEN[row.tab.tone];
-    return edge + (row.tab.active ? ink.style(row.text, { fg, bg: "chip", bold: true }) : ink.fg(fg, row.text));
+    const label = row.tab.active ? ink.style(row.text, { fg, bg: "chip", bold: true }) : ink.fg(fg, row.text);
+    return ink.fg("hint", row.left) + label + ink.fg("hint", row.right);
   });
 }
 
